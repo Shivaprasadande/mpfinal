@@ -1,0 +1,429 @@
+﻿$Content = @'
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Healthcare Priority Queue System</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(135deg,#667eea 0%,#764ba2 100%); min-height:100vh; padding:20px; }
+        .container { max-width:1400px; margin:0 auto; }
+        .header { background:white; padding:30px; border-radius:15px; box-shadow:0 10px 30px rgba(0,0,0,0.2); margin-bottom:30px; text-align:center; }
+        .header h1 { color:#667eea; font-size:2.5em; margin-bottom:10px; }
+        .header p { color:#666; font-size:1.1em; }
+        .upload-section { background:white; padding:50px; border-radius:15px; box-shadow:0 10px 30px rgba(0,0,0,0.2); margin-bottom:30px; text-align:center; }
+        .upload-area { border:3px dashed #667eea; border-radius:15px; padding:60px 40px; background:#f8f9ff; cursor:pointer; transition:all 0.3s; }
+        .upload-area:hover { background:#f0f2ff; border-color:#764ba2; }
+        .upload-area.dragover { background:#e8ebff; border-color:#764ba2; transform:scale(1.02); }
+        .upload-icon { font-size:4em; margin-bottom:20px; }
+        #fileInput { display:none; }
+        .btn-upload { display:inline-block; padding:15px 40px; background:linear-gradient(135deg,#667eea 0%,#764ba2 100%); color:white; border:none; border-radius:8px; font-size:1.1em; font-weight:600; cursor:pointer; transition:all 0.3s; }
+        .btn-upload:hover { transform:translateY(-2px); box-shadow:0 5px 15px rgba(102,126,234,0.4); }
+        .file-info { margin-top:20px; padding:15px; background:#e8f5e9; border-radius:8px; color:#2e7d32; display:none; }
+        .file-info.show { display:block; }
+        .results-section { background:white; padding:30px; border-radius:15px; box-shadow:0 10px 30px rgba(0,0,0,0.2); display:none; }
+        .results-section.show { display:block; }
+        .results-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:25px; }
+        .results-header h2 { color:#667eea; font-size:1.8em; }
+        .btn-export { padding:12px 30px; background:#4caf50; color:white; border:none; border-radius:8px; font-size:1em; font-weight:600; cursor:pointer; transition:all 0.3s; }
+        .btn-export:hover { background:#45a049; transform:translateY(-2px); }
+        .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:15px; margin-bottom:25px; }
+        .stat-card { padding:20px; border-radius:10px; text-align:center; }
+        .stat-card.critical { background:linear-gradient(135deg,#ff6b6b 0%,#ee5a6f 100%); color:white; }
+        .stat-card.high { background:linear-gradient(135deg,#ff8b4d 0%,#ff6b6b 100%); color:white; }
+        .stat-card.moderate { background:linear-gradient(135deg,#ffd93d 0%,#ff8b4d 100%); color:white; }
+        .stat-card.stable { background:linear-gradient(135deg,#6bcf7f 0%,#4fd675 100%); color:white; }
+        .stat-card h3 { font-size:2.5em; margin-bottom:5px; }
+        .patient-list { max-height:600px; overflow-y:auto; }
+        .patient-card { background:#f9f9f9; border-left:5px solid; padding:20px; margin-bottom:15px; border-radius:8px; transition:all 0.3s; }
+        .patient-card:hover { transform:translateX(5px); box-shadow:0 5px 15px rgba(0,0,0,0.1); }
+        .patient-card.critical { border-left-color:#ff6b6b; }
+        .patient-card.high { border-left-color:#ff8b4d; }
+        .patient-card.moderate { border-left-color:#ffd93d; }
+        .patient-card.stable { border-left-color:#6bcf7f; }
+        .patient-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; }
+        .patient-title { font-size:1.2em; font-weight:600; color:#333; }
+        .priority-badge { padding:6px 15px; border-radius:20px; font-weight:600; font-size:0.9em; color:white; }
+        .priority-badge.critical { background:#ff6b6b; }
+        .priority-badge.high { background:#ff8b4d; }
+        .priority-badge.moderate { background:#ffd93d; color:#333; }
+        .priority-badge.stable { background:#6bcf7f; }
+        .patient-info { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:15px; }
+        .info-item { font-size:0.9em; color:#666; }
+        .info-item strong { color:#333; }
+        .vitals-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px; margin-top:10px; }
+        .vital-item { padding:8px 12px; border-radius:6px; font-size:0.85em; display:flex; align-items:center; gap:8px; }
+        .vital-item.normal { background:#e8f5e9; color:#2e7d32; }
+        .vital-item.abnormal { background:#ffebee; color:#c62828; }
+        .loading { display:none; text-align:center; padding:40px; }
+        .loading.show { display:block; }
+        .spinner { border:4px solid #f3f3f3; border-top:4px solid #667eea; border-radius:50%; width:50px; height:50px; animation:spin 1s linear infinite; margin:0 auto 20px; }
+        @keyframes spin { 0%{ transform:rotate(0deg); } 100%{ transform:rotate(360deg); } }
+        .format-info { background:#fff3cd; padding:20px; border-radius:8px; margin-top:20px; text-align:left; }
+        .format-info h3 { color:#856404; margin-bottom:10px; }
+        .format-info ul { color:#856404; margin-left:20px; }
+        .format-info li { margin-bottom:5px; }
+        @media (max-width:768px) {
+            .stats { grid-template-columns:repeat(2,1fr); }
+            .patient-info { grid-template-columns:1fr; }
+            .upload-section { padding:30px 20px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>⚕️ Healthcare Priority Queue System</h1>
+            <p>Upload Dataset to Automatically Prioritize Patients Based on Vital Signs</p>
+        </div>
+
+        <div class="upload-section">
+            <div class="upload-area" id="uploadArea">
+                <div class="upload-icon">📊</div>
+                <h2>Upload Patient Dataset</h2>
+                <p>Drag & drop your Excel file here or click to browse</p>
+                <button class="btn-upload" onclick="document.getElementById('fileInput').click()">
+                    Choose Excel File
+                </button>
+                <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" />
+            </div>
+
+            <div class="file-info" id="fileInfo">
+                <strong>✓ File loaded:</strong> <span id="fileName"></span> |
+                <strong>Patients:</strong> <span id="patientCount"></span>
+            </div>
+
+            <div class="format-info">
+                <h3>📋 Expected Excel Format:</h3>
+                <ul>
+                    <li><strong>Patient_ID</strong> - Unique identifier</li>
+                    <li><strong>Heart_Rate</strong> - in bpm (Normal: 60-140)</li>
+                    <li><strong>Blood_Pressure</strong> - Systolic in mmHg (Normal: 90-160)</li>
+                    <li><strong>SpO2</strong> - Oxygen saturation % (Normal: ≥85)</li>
+                    <li><strong>Temperature</strong> - in °C (Normal: ≤39)</li>
+                    <li><strong>Respiratory_Rate</strong> - breaths/min (Normal: 12-30)</li>
+                    <li><strong>Glucose_Level</strong> - in mg/dL (Normal: 70-200)</li>
+                    <li><strong>ECG_Abnormality</strong> - 0 (Normal) or 1 (Abnormal)</li>
+                    <li><strong>Disease</strong> - (Optional) Existing diagnosis</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>Processing patient data...</p>
+        </div>
+
+        <div class="results-section" id="resultsSection">
+            <div class="results-header">
+                <h2>Priority Queue Results</h2>
+                <button class="btn-export" id="exportBtn">📥 Export Results</button>
+            </div>
+
+            <div class="stats">
+                <div class="stat-card critical">
+                    <h3 id="criticalCount">0</h3>
+                    <p>CRITICAL</p>
+                </div>
+                <div class="stat-card high">
+                    <h3 id="highCount">0</h3>
+                    <p>HIGH</p>
+                </div>
+                <div class="stat-card moderate">
+                    <h3 id="moderateCount">0</h3>
+                    <p>MODERATE</p>
+                </div>
+                <div class="stat-card stable">
+                    <h3 id="stableCount">0</h3>
+                    <p>STABLE</p>
+                </div>
+            </div>
+
+            <div id="patientList" class="patient-list"></div>
+        </div>
+    </div>
+
+    <script>
+        // Robust loader: try to use the CDN script on-demand, with fallback if it's not available.
+        function ensureXLSXLoaded() {
+            return new Promise((resolve, reject) => {
+                if (window.XLSX) return resolve(window.XLSX);
+                const src = "https://unpkg.com/xlsx/dist/xlsx.full.min.js";
+                const s = document.createElement("script");
+                s.src = src;
+                s.onload = () => {
+                    if (window.XLSX) resolve(window.XLSX);
+                    else reject(new Error("XLSX loaded but not available."));
+                };
+                s.onerror = () => reject(new Error("Failed to load XLSX from " + src));
+                document.head.appendChild(s);
+            });
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            const uploadArea = document.getElementById('uploadArea');
+            const fileInput = document.getElementById('fileInput');
+            const fileInfo = document.getElementById('fileInfo');
+            const fileNameEl = document.getElementById('fileName');
+            const patientCountEl = document.getElementById('patientCount');
+            const loadingEl = document.getElementById('loading');
+            const resultsSection = document.getElementById('resultsSection');
+            const exportBtn = document.getElementById('exportBtn');
+
+            let processedPatients = [];
+
+            // Drag & drop
+            uploadArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadArea.classList.add('dragover');
+            });
+
+            uploadArea.addEventListener('dragleave', () => {
+                uploadArea.classList.remove('dragover');
+            });
+
+            uploadArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadArea.classList.remove('dragover');
+                const files = e.dataTransfer.files;
+                if (files.length > 0) handleFile(files[0]);
+            });
+
+            // Click from upload area will trigger input via HTML button already; listen for file input change:
+            fileInput.addEventListener('change', (ev) => {
+                const f = ev.target.files && ev.target.files[0];
+                if (f) handleFile(f);
+            });
+
+            async function handleFile(file) {
+                if (!file) return;
+                const fileName = file.name || "file";
+                const ext = (fileName.split('.').pop() || '').toLowerCase();
+                if (!['xlsx','xls','csv'].includes(ext)) {
+                    alert('Please upload a valid Excel file (.xlsx, .xls, or .csv)');
+                    return;
+                }
+
+                fileNameEl.textContent = fileName;
+                loadingEl.classList.add('show');
+                fileInfo.classList.add('show');
+
+                try {
+                    await ensureXLSXLoaded();
+                } catch (err) {
+                    loadingEl.classList.remove('show');
+                    alert('Could not load spreadsheet parser: ' + err.message + '\nTry running with Live Server or allow network requests.');
+                    return;
+                }
+
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        const arrayBuffer = e.target && e.target.result ? e.target.result : null;
+                        if (!arrayBuffer) throw new Error("No file data available");
+                        const data = new Uint8Array(arrayBuffer);
+                        const workbook = XLSX.read(data, { type: 'array' });
+                        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                        const jsonData = XLSX.utils.sheet_to_json(firstSheet, { defval: null });
+                        processDataset(jsonData);
+                    } catch (error) {
+                        loadingEl.classList.remove('show');
+                        alert('Error reading file: ' + (error && error.message ? error.message : error));
+                    }
+                };
+
+                reader.onerror = function(e) {
+                    loadingEl.classList.remove('show');
+                    alert('File read error');
+                };
+
+                // For CSV, FileReader.readAsText could be used, but XLSX can handle CSV as arrayBuffer too.
+                reader.readAsArrayBuffer(file);
+            }
+
+            function processDataset(data) {
+                if (!Array.isArray(data) || data.length === 0) {
+                    loadingEl.classList.remove('show');
+                    alert('The uploaded file is empty or not in the expected format!');
+                    return;
+                }
+
+                patientCountEl.textContent = data.length;
+                processedPatients = [];
+
+                data.forEach(row => {
+                    const vitals = extractVitals(row);
+                    const { score, readings } = calculateVitalScore(vitals);
+                    const disease = (row.Disease || '').toString().trim() || predictDisease(vitals);
+                    const priorityLevel = getPriorityLevel(score);
+
+                    processedPatients.push({
+                        id: row.Patient_ID || 'Unknown',
+                        vitals,
+                        score,
+                        disease,
+                        priorityLevel,
+                        readings,
+                        rank: 0
+                    });
+                });
+
+                processedPatients.sort((a, b) => b.score - a.score);
+                processedPatients.forEach((p, i) => p.rank = i + 1);
+
+                displayResults();
+                loadingEl.classList.remove('show');
+                resultsSection.classList.add('show');
+            }
+
+            function extractVitals(row) {
+                const extractNumber = (value) => {
+                    if (value === null || value === undefined || value === '') return null;
+                    const str = String(value).trim();
+                    // If blood pressure like "120/80" pick the first numeric part
+                    const match = str.match(/(\d+\.?\d*)/);
+                    return match ? parseFloat(match[1]) : null;
+                };
+
+                return {
+                    heartRate: extractNumber(row.Heart_Rate),
+                    bloodPressure: extractNumber(row.Blood_Pressure),
+                    spo2: extractNumber(row.SpO2),
+                    temperature: extractNumber(row.Temperature),
+                    respiratoryRate: extractNumber(row.Respiratory_Rate),
+                    glucoseLevel: extractNumber(row.Glucose_Level),
+                    ecgAbnormality: (extractNumber(row.ECG_Abnormality) === null) ? 0 : extractNumber(row.ECG_Abnormality)
+                };
+            }
+
+            function calculateVitalScore(vitals) {
+                let score = 0;
+                const readings = [];
+
+                function checkVital(name, value, low, high, weight = 1) {
+                    if (value === null || value === undefined) {
+                        readings.push({ name, value: 'N/A', status: 'normal', message: 'Not Available' });
+                        return;
+                    }
+                    if (low !== null && value < low) {
+                        readings.push({ name, value, status: 'abnormal', message: `🔻 Below ${low}` });
+                        score += weight;
+                    } else if (high !== null && value > high) {
+                        readings.push({ name, value, status: 'abnormal', message: `🔺 Above ${high}` });
+                        score += weight;
+                    } else {
+                        readings.push({ name, value, status: 'normal', message: '✅ Normal' });
+                    }
+                }
+
+                checkVital('Heart Rate', vitals.heartRate, 60, 140, 2);
+                checkVital('Blood Pressure', vitals.bloodPressure, 90, 160, 2);
+                checkVital('SpO2', vitals.spo2, 85, null, 3);
+                checkVital('Temperature', vitals.temperature, null, 39, 1.5);
+                checkVital('Respiratory Rate', vitals.respiratoryRate, 12, 30, 1.5);
+                checkVital('Glucose Level', vitals.glucoseLevel, 70, 200, 1.5);
+
+                if (vitals.ecgAbnormality == 1) {
+                    readings.push({ name: 'ECG', value: 'Abnormal', status: 'abnormal', message: '⚠ Abnormal' });
+                    score += 2;
+                } else {
+                    readings.push({ name: 'ECG', value: 'Normal', status: 'normal', message: '✅ Normal' });
+                }
+
+                return { score, readings };
+            }
+
+            function predictDisease(vitals) {
+                const { heartRate, bloodPressure, spo2, temperature, respiratoryRate, glucoseLevel, ecgAbnormality } = vitals;
+                if (spo2 !== null && spo2 < 90 && heartRate !== null && heartRate > 100) return "Respiratory Distress";
+                if (ecgAbnormality === 1 && heartRate !== null && heartRate > 100) return "Cardiac Arrhythmia";
+                if (bloodPressure !== null && bloodPressure > 140 && heartRate !== null && heartRate > 90) return "Hypertension";
+                if (temperature !== null && temperature > 38 && respiratoryRate !== null && respiratoryRate > 20) return "Infection/Fever";
+                if (glucoseLevel !== null && glucoseLevel > 180) return "Hyperglycemia";
+                if (glucoseLevel !== null && glucoseLevel < 70) return "Hypoglycemia";
+                if (heartRate !== null && heartRate < 60 && bloodPressure !== null && bloodPressure < 100) return "Bradycardia";
+                if (spo2 !== null && spo2 < 85) return "Critical Hypoxia";
+                return "General Monitoring";
+            }
+
+            function getPriorityLevel(score) {
+                if (score > 8) return 'critical';
+                if (score > 5) return 'high';
+                if (score > 2) return 'moderate';
+                return 'stable';
+            }
+
+            function displayResults() {
+                const stats = { critical: 0, high: 0, moderate: 0, stable: 0 };
+                const priorityIcons = { critical: '🩸', high: '🔴', moderate: '🟠', stable: '🟢' };
+                let html = '';
+
+                processedPatients.forEach(patient => {
+                    stats[patient.priorityLevel]++;
+                    html += `
+                        <div class="patient-card ${patient.priorityLevel}">
+                            <div class="patient-header">
+                                <div class="patient-title">${priorityIcons[patient.priorityLevel]} Patient ID: ${patient.id}</div>
+                                <div class="priority-badge ${patient.priorityLevel}">${patient.priorityLevel.toUpperCase()} - Score: ${Number(patient.score).toFixed(1)}</div>
+                            </div>
+                            <div class="patient-info">
+                                <div class="info-item"><strong>Queue Position:</strong> #${patient.rank}</div>
+                                <div class="info-item"><strong>Predicted Disease:</strong> ${patient.disease}</div>
+                                <div class="info-item"><strong>Priority Level:</strong> ${patient.priorityLevel.toUpperCase()}</div>
+                            </div>
+                            <div class="vitals-grid">
+                                ${patient.readings.map(reading => `
+                                    <div class="vital-item ${reading.status}">
+                                        <strong>${reading.name}:</strong> ${reading.value} ${reading.message}
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `;
+                });
+
+                document.getElementById('patientList').innerHTML = html;
+                document.getElementById('criticalCount').textContent = stats.critical;
+                document.getElementById('highCount').textContent = stats.high;
+                document.getElementById('moderateCount').textContent = stats.moderate;
+                document.getElementById('stableCount').textContent = stats.stable;
+            }
+
+            function exportResults() {
+                if (!window.XLSX) {
+                    alert('Export unavailable: spreadsheet library not loaded.');
+                    return;
+                }
+                const exportData = processedPatients.map(patient => ({
+                    'Queue_Position': patient.rank,
+                    'Patient_ID': patient.id,
+                    'Priority_Level': patient.priorityLevel.toUpperCase(),
+                    'Priority_Score': Number(patient.score).toFixed(1),
+                    'Predicted_Disease': patient.disease,
+                    'Heart_Rate': patient.vitals.heartRate ?? 'N/A',
+                    'Blood_Pressure': patient.vitals.bloodPressure ?? 'N/A',
+                    'SpO2': patient.vitals.spo2 ?? 'N/A',
+                    'Temperature': patient.vitals.temperature ?? 'N/A',
+                    'Respiratory_Rate': patient.vitals.respiratoryRate ?? 'N/A',
+                    'Glucose_Level': patient.vitals.glucoseLevel ?? 'N/A',
+                    'ECG_Abnormality': patient.vitals.ecgAbnormality
+                }));
+
+                try {
+                    const ws = XLSX.utils.json_to_sheet(exportData);
+                    const wb = XLSX.utils.book_new();
+                    XLSX.utils.book_append_sheet(wb, ws, "Priority Queue");
+                    XLSX.writeFile(wb, `Priority_Queue_Results_${new Date().toISOString().split('T')[0]}.xlsx`);
+                } catch (err) {
+                    alert('Export failed: ' + (err.message || err));
+                }
+            }
+
+            exportBtn.addEventListener('click', exportResults);
+        });
+    </script>
+</body>
+</html>
+'@
+Set-Content -Path 'C:\Users\INDIAN\Downloads\index.html' -Value $Content -Encoding UTF8
